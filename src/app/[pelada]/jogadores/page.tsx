@@ -30,6 +30,22 @@ const CURTO: Record<string, string> = {
   "3": "Na média", "3.5": "Acima da média", "4": "Bom", "4.5": "Carrega o time", "5": "Fora da curva",
 };
 
+type Filtro = "todos" | "D" | "M" | "A" | "gol";
+const FILTROS: { id: Filtro; nome: string }[] = [
+  { id: "todos", nome: "Todos" },
+  { id: "D", nome: "Defesa" },
+  { id: "M", nome: "Meio" },
+  { id: "A", nome: "Ataque" },
+  { id: "gol", nome: "Goleiros" },
+];
+// Cor da bolinha de cada posição na lista.
+const COR_POSICAO: Record<string, string> = { D: "#1B6FD6", M: "#1A8F4E", A: "#B4460B", Q: "#7444D6", G: "#1B1430" };
+
+function iniciais(m: { nome: string; apelido?: string | null }): string {
+  const base = (m.apelido || m.nome).trim().split(/\s+/);
+  return (base.length > 1 ? base[0][0] + base[1][0] : base[0].slice(0, 2)).toUpperCase();
+}
+
 type Rascunho = {
   id: string | null;
   nome: string;
@@ -65,6 +81,7 @@ export default function JogadoresPage() {
   const [elenco, setElenco] = useState<Membro[] | null>(null);
   const [busca, setBusca] = useState("");
   const [mostrarInativos, setMostrarInativos] = useState(false);
+  const [filtro, setFiltro] = useState<Filtro>("todos");
   const [edit, setEdit] = useState<Rascunho | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -92,8 +109,9 @@ export default function JogadoresPage() {
     return (elenco ?? [])
       .filter((m) => (mostrarInativos || m.ativo) && !ehReserva(m))
       .filter((m) => !q || normalizar(`${m.nome} ${m.apelido ?? ""} ${(m.apelidos ?? []).join(" ")}`).includes(q))
+      .filter((m) => filtro === "todos" || (filtro === "gol" ? m.goleiro : !m.goleiro && m.posicao === filtro))
       .sort((a, b) => nomeCurto(a).localeCompare(nomeCurto(b)));
-  }, [elenco, busca, mostrarInativos]);
+  }, [elenco, busca, mostrarInativos, filtro]);
 
   if (naoAchou) return <main className="p-6 text-center text-apagado">Pelada não encontrada.</main>;
   if (!pelada || carregando || !elenco) return <Carregando />;
@@ -220,36 +238,71 @@ export default function JogadoresPage() {
     recarregar();
   }
 
-  const ativos = elenco.filter((m) => m.ativo).length;
+  const ativos = elenco.filter((m) => m.ativo && !ehReserva(m));
+  const notaDe = (m: Membro) => (m.nota ? Number(m.nota.nota_simples) : 3);
+  const mediaElenco = ativos.length ? ativos.reduce((t, m) => t + notaDe(m), 0) / ativos.length : 0;
   const media = edit ? mediaAtributos(edit.atributos) : 0;
+  const grupos = [
+    { id: "linha", titulo: "Linha", membros: lista.filter((m) => !m.goleiro) },
+    { id: "gol", titulo: "Goleiros", membros: lista.filter((m) => m.goleiro) },
+  ].filter((g) => g.membros.length);
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-6">
       <Topo
         titulo="Jogadores"
         sub={pelada.nome}
+        voltar="/"
         direita={
-          <button type="button" aria-label="Adicionar jogador" onClick={() => setEdit(novoRascunho())} className="flex h-11 w-11 items-center justify-center rounded-full bg-roxo text-white">
-            <Icone nome="somar" />
+          <button type="button" aria-label="Adicionar jogador" onClick={() => setEdit(novoRascunho())} className="flex h-11 items-center gap-1.5 rounded-full bg-roxo px-4 text-sm font-semibold text-white">
+            <Icone nome="somar" tamanho={18} /> Novo
           </button>
         }
       />
-      <label className="flex h-12 items-center gap-2 rounded-xl border border-borda bg-white px-3">
-        <Icone nome="busca" tamanho={18} className="text-apagado" />
-        <span className="sr-only">Buscar jogador</span>
-        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar jogador" className="h-full flex-1 bg-transparent text-[15px] outline-none" />
-      </label>
-      <div className="flex items-center justify-between text-[13px] text-apagado">
-        <span>
-          Toca no jogador pra avaliar · {ativos} no elenco · 🔗 {elenco.filter((m) => m.ativo && m.profile_id).length} com conta
-        </span>
-        <button type="button" onClick={() => setMostrarInativos(!mostrarInativos)} className="font-semibold text-roxo">
-          {mostrarInativos ? "Esconder inativos" : "Ver inativos"}
-        </button>
+
+      <div className="grid grid-cols-4 gap-2">
+        {[
+          { rot: "No elenco", val: String(ativos.length) },
+          { rot: "Goleiros", val: String(ativos.filter((m) => m.goleiro).length) },
+          { rot: "Com conta", val: String(ativos.filter((m) => m.profile_id).length) },
+          { rot: "Média ★", val: mediaElenco ? formatarNota(Math.round(mediaElenco * 10) / 10) : "—" },
+        ].map((x) => (
+          <div key={x.rot} className="flex flex-col gap-0.5 rounded-2xl border border-borda bg-white px-3 py-2.5">
+            <span className="font-display text-xl leading-tight font-bold tabular-nums">{x.val}</span>
+            <span className="text-[11px] text-apagado">{x.rot}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <label className="flex h-12 items-center gap-2 rounded-2xl border border-borda bg-white px-3.5">
+          <Icone nome="busca" tamanho={18} className="text-apagado" />
+          <span className="sr-only">Buscar jogador</span>
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pelo nome ou apelido" className="h-full flex-1 bg-transparent text-[15px] outline-none" />
+        </label>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {FILTROS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFiltro(f.id)}
+              aria-pressed={filtro === f.id}
+              className={`h-9 shrink-0 rounded-full px-4 text-sm font-semibold ${filtro === f.id ? "bg-roxo text-white" : "border border-borda bg-white text-apagado"}`}
+            >
+              {f.nome}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center justify-between px-1 text-[13px] text-apagado">
+          <span>Toca no jogador pra avaliar</span>
+          <button type="button" onClick={() => setMostrarInativos(!mostrarInativos)} className="font-semibold text-roxo">
+            {mostrarInativos ? "Esconder inativos" : "Ver inativos"}
+          </button>
+        </div>
       </div>
 
       {aviso && !edit && (
-        <p role="status" className="rounded-xl bg-roxo-suave px-3 py-2 text-sm text-roxo-escuro">
+        <p role="status" className="rounded-2xl bg-roxo-suave px-4 py-3 text-sm text-roxo-escuro">
           {aviso}
         </p>
       )}
@@ -262,33 +315,47 @@ export default function JogadoresPage() {
         </button>
       )}
 
-      <div className="flex flex-col overflow-hidden rounded-2xl border border-borda bg-white">
-        {lista.map((m) => {
-          const n = m.nota ? Number(m.nota.nota_simples) : 3;
-          return (
-            <button key={m.id} type="button" onClick={() => abrir(m)} className={`flex items-center gap-3 border-b border-borda px-4 py-3 text-left last:border-0 ${m.ativo ? "" : "opacity-50"}`}>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-semibold">
-                  {nomeCurto(m)}
-                  {m.goleiro && <span className="ml-1.5 rounded bg-roxo-suave px-1.5 py-0.5 text-[11px] text-roxo-escuro">GOL</span>}
-                  {m.convidado && <span className="ml-1.5 rounded bg-alerta-suave px-1.5 py-0.5 text-[11px] text-alerta-escuro">convidado</span>}
-                  {m.papel === "admin" && <span className="ml-1.5 rounded bg-noite px-1.5 py-0.5 text-[11px] text-white">admin</span>}
-                  {m.sorteador && <span className="ml-1.5 text-[12px]" title="Sorteador oficial">🎲</span>}
-                  {m.mensalista && <span className="ml-1.5 rounded bg-roxo-suave px-1.5 py-0.5 text-[11px] font-bold text-roxo-escuro">MENSAL</span>}
-                  {m.profile_id && <span className="ml-1.5 text-[12px]" title="Ligado a uma conta">🔗</span>}
-                </span>
-                <span className="truncate text-[13px] text-apagado">
-                  {CURTO[String(n)]} · {POSICOES[m.posicao]}
-                  {m.apelido && m.apelido !== m.nome ? ` · ${m.nome}` : ""}
-                </span>
-              </span>
-              <Estrelas valor={n} tamanho={16} />
-              <span className="w-7 text-right font-display font-semibold tabular-nums">{formatarNota(n)}</span>
-            </button>
-          );
-        })}
-        {!lista.length && <p className="p-4 text-sm text-apagado">{busca ? "Ninguém com esse nome." : "Elenco vazio. Toca no + pra adicionar."}</p>}
-      </div>
+      {grupos.map((g) => (
+        <section key={g.id} className="flex flex-col gap-2.5">
+          <h2 className="flex items-baseline justify-between px-1 text-[11px] font-bold tracking-[0.12em] text-apagado uppercase">
+            <span>{g.titulo}</span>
+            <span>{g.membros.length}</span>
+          </h2>
+          <div className="flex flex-col overflow-hidden rounded-2xl border border-borda bg-white">
+            {g.membros.map((m) => {
+              const n = notaDe(m);
+              return (
+                <button key={m.id} type="button" onClick={() => abrir(m)} className={`flex items-center gap-3 border-b border-borda px-4 py-3.5 text-left last:border-0 ${m.ativo ? "" : "opacity-50"}`}>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white" style={{ background: COR_POSICAO[m.goleiro ? "G" : m.posicao] ?? COR_POSICAO.Q }}>
+                    {iniciais(m)}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate font-semibold">
+                      {nomeCurto(m)}
+                      {m.sorteador && <span className="ml-1.5 text-[12px]" title="Sorteador oficial">🎲</span>}
+                      {m.profile_id && <span className="ml-1.5 text-[12px]" title="Ligado a uma conta">🔗</span>}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-1 text-[12px] text-apagado">
+                      <span>{m.goleiro ? "Goleiro" : POSICOES[m.posicao]}</span>
+                      <span>· {CURTO[String(n)]}</span>
+                      {m.convidado && <span className="rounded bg-alerta-suave px-1.5 py-px text-[11px] text-alerta-escuro">convidado</span>}
+                      {m.papel === "admin" && <span className="rounded bg-noite px-1.5 py-px text-[11px] text-white">admin</span>}
+                      {m.mensalista && <span className="rounded bg-roxo-suave px-1.5 py-px text-[11px] font-bold text-roxo-escuro">MENSAL</span>}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-0.5">
+                    <span className="font-display text-lg leading-none font-bold tabular-nums">{formatarNota(n)}</span>
+                    <Estrelas valor={n} tamanho={12} />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      {!grupos.length && (
+        <p className="rounded-2xl border border-borda bg-white p-4 text-sm text-apagado">{busca || filtro !== "todos" ? "Ninguém com esse filtro." : "Elenco vazio. Toca em + Novo pra adicionar."}</p>
+      )}
 
       <Folha aberta={!!edit} titulo={edit?.id ? nomeCurto({ nome: edit.nome, apelido: edit.apelido }) || "Jogador" : "Novo jogador"} aoFechar={() => setEdit(null)}>
         {edit && (

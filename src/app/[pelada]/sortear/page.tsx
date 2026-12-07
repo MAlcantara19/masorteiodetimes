@@ -267,7 +267,7 @@ export default function SortearPage() {
   const d = deIso(evento.data);
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-6 pb-44">
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 pt-6 pb-44">
       <Topo
         titulo="Montar sorteio"
         sub={`${pelada.nome} · ${DIAS[d.getDay()].toLowerCase()} ${curtaDia(evento.data)}${evento.horario ? ` · ${evento.horario}` : ""}`}
@@ -292,11 +292,18 @@ export default function SortearPage() {
         </div>
       )}
 
-      <section className="flex flex-col gap-2 rounded-2xl border border-borda bg-white p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Quem joga hoje · {ordenada.length}</h2>
-        </div>
-        <span className="text-[13px] text-apagado">Toca no nome pra tirar ou colocar. Laranja = fica na espera.</span>
+      <div className="flex flex-col gap-2.5">
+      <Passo n={1} titulo="Quem joga hoje" direita={`${ordenada.length} na linha${goleiros.length ? ` · ${goleiros.length} no gol` : ""}`} />
+      <section className="flex flex-col gap-3 rounded-2xl border border-borda bg-white p-4">
+        <p className={`rounded-xl px-3 py-2.5 text-sm font-semibold ${sobra === 0 ? "bg-roxo-suave text-roxo-escuro" : "bg-alerta-suave text-alerta-escuro"}`}>
+          {sobra === 0 && `${ordenada.length} jogadores → ${cfg.times} times de ${cfg.porTime}. Fecha certinho.`}
+          {sobra > 0 && `${sobra} a mais: ${sobra === 1 ? "o último fica" : `os últimos ${sobra} ficam`} na espera.`}
+          {sobra < 0 && !cfgUsada.completarReserva && `Faltam ${-sobra} pra ${cfg.times} times de ${cfg.porTime}.`}
+          {sobra < 0 &&
+            cfgUsada.completarReserva &&
+            `Faltam ${-sobra}: ${-sobra === 1 ? "entra 1 RESERVA" : `entram ${-sobra} RESERVA`} com ${notaReserva(elenco, cfg.modo).toFixed(1).replace(".", ",")}★ (a nota mais alta). Nos times, toca no RESERVA pra trocar por quem chegar.`}
+        </p>
+        <span className="text-[13px] text-apagado">Toca no nome pra tirar ou colocar. Laranja = fica na espera. A setinha ↓ manda pra espera.</span>
         <div className="flex flex-wrap gap-2">
           {ordenada.map((p, i) => {
             const espera = i >= vagas;
@@ -328,8 +335,8 @@ export default function SortearPage() {
           })}
         </div>
         {fora.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-borda pt-2">
-            <span className="text-xs text-apagado">Fora hoje:</span>
+          <div className="flex flex-wrap items-center gap-2 border-t border-borda pt-3">
+            <span className="w-full text-[11px] font-bold tracking-[0.12em] text-apagado uppercase">Fora hoje</span>
             {fora.map((p) => (
               <button key={p.membro_id} type="button" onClick={() => mudarStatus(p.membro_id, p.goleiro ? "confirmado" : "confirmado")} className="h-8 rounded-full border border-dashed border-[#B9B3C6] px-3 text-sm text-apagado line-through">
                 {nome(p.membro_id)}
@@ -338,8 +345,8 @@ export default function SortearPage() {
           </div>
         )}
         {foraDaLista.length > 0 && (
-          <div className="flex flex-col gap-2 border-t border-borda pt-2">
-            <span className="text-xs text-apagado">Do elenco (toca pra marcar que está disponível hoje):</span>
+          <div className="flex flex-col gap-2 border-t border-borda pt-3">
+            <span className="text-[11px] font-bold tracking-[0.12em] text-apagado uppercase">Do elenco · toca pra pôr no jogo</span>
             <div className="flex flex-wrap gap-2">
               {foraDaLista.map((m) => (
                 <button key={m.id} type="button" onClick={() => adicionar(m)} className="h-8 rounded-full border border-borda bg-white px-3 text-sm">
@@ -351,8 +358,8 @@ export default function SortearPage() {
           </div>
         )}
         {goleiros.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-borda pt-2">
-            <span className="text-xs text-apagado">Goleiros (fora da média):</span>
+          <div className="flex flex-wrap items-center gap-2 border-t border-borda pt-3">
+            <span className="w-full text-[11px] font-bold tracking-[0.12em] text-apagado uppercase">Goleiros · fora da média</span>
             {goleiros.map((p) => (
               <button key={p.membro_id} type="button" onClick={() => mudarStatus(p.membro_id, "saiu")} className="h-8 rounded-full bg-noite px-3 text-sm font-semibold text-white">
                 🧤 {nome(p.membro_id)}
@@ -373,15 +380,7 @@ export default function SortearPage() {
             </button>
           </div>
         )}
-        <p className={`mt-1 rounded-xl px-3 py-2 text-sm font-semibold ${sobra === 0 ? "bg-roxo-suave text-roxo-escuro" : "bg-alerta-suave text-alerta-escuro"}`}>
-          {sobra === 0 && `${ordenada.length} jogadores → ${cfg.times} times de ${cfg.porTime}. Fecha certinho.`}
-          {sobra > 0 && `${sobra} a mais: ${sobra === 1 ? "o último fica" : `os últimos ${sobra} ficam`} na espera.`}
-          {sobra < 0 && !cfgUsada.completarReserva && `Faltam ${-sobra} pra ${cfg.times} times de ${cfg.porTime}.`}
-          {sobra < 0 &&
-            cfgUsada.completarReserva &&
-            `Faltam ${-sobra}: ${-sobra === 1 ? "entra 1 RESERVA" : `entram ${-sobra} RESERVA`} com ${notaReserva(elenco, cfg.modo).toFixed(1).replace(".", ",")}★ (a nota mais alta). Nos times, toca no RESERVA pra trocar por quem chegar.`}
-        </p>
-        <div className="flex gap-2">
+        <div className="flex gap-2 border-t border-borda pt-3">
           <input
             value={nomeNovo}
             onChange={(e) => setNomeNovo(e.target.value)}
@@ -407,8 +406,11 @@ export default function SortearPage() {
           </a>
         </div>
       </section>
+      </div>
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-borda bg-white p-4">
+      <div className="flex flex-col gap-2.5">
+      <Passo n={2} titulo="Formato" direita={`${cfg.times} times de ${cfg.porTime}`} />
+      <section className="flex flex-col gap-5 rounded-2xl border border-borda bg-white p-4">
         <div className="flex flex-col gap-2">
           <span className="font-semibold">Quantos times?</span>
           <div className="grid grid-cols-4 gap-2">
@@ -425,7 +427,7 @@ export default function SortearPage() {
             ))}
           </div>
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between border-t border-borda pt-4">
           <span className="flex flex-col">
             <span className="font-semibold">Jogadores por time</span>
             <span className="text-[13px] text-apagado">sem contar o goleiro</span>
@@ -440,7 +442,7 @@ export default function SortearPage() {
             </button>
           </div>
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 border-t border-borda pt-4">
           <span className="font-semibold">Equilibrar pela avaliação</span>
           <Escolha
             rotulo="Avaliação usada"
@@ -450,12 +452,11 @@ export default function SortearPage() {
           />
         </div>
       </section>
+      </div>
 
-      <section className="flex flex-col gap-3 rounded-2xl border border-borda bg-white p-4">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-apagado">Regras · padrão da {pelada.nome}</span>
-          <span className="text-xs text-apagado">salvas</span>
-        </div>
+      <div className="flex flex-col gap-2.5">
+      <Passo n={3} titulo="Regras" direita="ficam salvas na pelada" />
+      <section className="flex flex-col gap-4 rounded-2xl border border-borda bg-white p-4">
         {!avancado && (
           <span className="rounded-xl bg-fundo px-3 py-2 text-[13px] text-apagado">Jogar junto, separar, RESERVA e não repetir os times fazem parte do plano Completo.</span>
         )}
@@ -479,27 +480,27 @@ export default function SortearPage() {
               ))}
           </div>
         ))}
-        <div className="flex items-center justify-between border-t border-borda pt-3">
+        <div className="flex items-center justify-between border-t border-borda pt-4">
           <span className="flex flex-col">
             <span className="font-semibold">Equilibrar posições</span>
             <span className="text-[13px] text-apagado">não deixar um time só de quem marca</span>
           </span>
           <Interruptor rotulo="Equilibrar posições" ligado={cfg.equilibrarPosicoes} aoMudar={(v) => mudarCfg({ equilibrarPosicoes: v })} />
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between border-t border-borda pt-4">
           <span className="font-semibold">Goleiro fixo em cada time</span>
           <Interruptor rotulo="Goleiro fixo" ligado={cfg.goleiroFixo} aoMudar={(v) => mudarCfg({ goleiroFixo: v })} />
         </div>
         {avancado && (
         <>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 border-t border-borda pt-4">
           <span className="flex flex-col">
             <span className="font-semibold">Vaga vazia vira RESERVA</span>
             <span className="text-[13px] text-apagado">com a nota mais alta da pelada, porque quem completa costuma ser forte</span>
           </span>
           <Interruptor rotulo="Vaga vazia vira RESERVA" ligado={cfg.completarReserva} aoMudar={(v) => mudarCfg({ completarReserva: v })} />
         </div>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 border-t border-borda pt-4">
           <span className="flex flex-col">
             <span className="font-semibold">Não repetir os times da última pelada</span>
             <span className="text-[13px] text-apagado">tenta não juntar de novo quem jogou junto, sem perder o equilíbrio</span>
@@ -509,6 +510,7 @@ export default function SortearPage() {
         </>
         )}
       </section>
+      </div>
 
       {erro && <p role="alert" className="rounded-xl bg-alerta-suave px-3 py-2 text-sm text-alerta-escuro">{erro}</p>}
 
@@ -520,5 +522,16 @@ export default function SortearPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+// Título de cada etapa da tela: número na bolinha, nome e um resumo à direita.
+function Passo({ n, titulo, direita }: { n: number; titulo: string; direita?: string }) {
+  return (
+    <h2 className="flex items-center gap-2.5 px-1">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-roxo font-display text-sm font-bold text-white">{n}</span>
+      <span className="flex-1 font-display text-lg font-bold">{titulo}</span>
+      {direita && <span className="text-xs text-apagado">{direita}</span>}
+    </h2>
   );
 }

@@ -361,7 +361,7 @@ export default function TimesPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4 pt-6 pb-48">
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-6 pb-52">
       <Topo
         titulo="Times sorteados"
         sub={`${pelada.nome} · ${dataTxt}`}
@@ -392,7 +392,9 @@ export default function TimesPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <section className="flex flex-col gap-2.5">
+      <h2 className="px-1 text-[11px] font-bold tracking-[0.12em] text-apagado uppercase">Como sai a imagem</h2>
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-borda bg-white p-3">
         <Escolha rotulo="Formato" valor={formato} aoMudar={setFormato} opcoes={[{ valor: "quadrada", rotulo: "Quadrada" }, { valor: "vertical", rotulo: "Vertical" }]} />
         <Escolha
           rotulo="Fundo"
@@ -407,13 +409,13 @@ export default function TimesPage() {
           opcoes={[{ valor: "s", rotulo: "Sem foto" }, { valor: "f", rotulo: "Com foto" }]}
         />
       </div>
+      </section>
 
       {admin && diferenca >= 0.5 && (
-        <p role="status" className="rounded-xl bg-alerta-suave px-3 py-2 text-[13px] font-semibold text-alerta-escuro">
+        <p role="status" className="rounded-2xl bg-alerta-suave px-4 py-3 text-[13px] font-semibold text-alerta-escuro">
           Só admins veem: diferença de {diferenca.toFixed(1).replace(".", ",")}★ na média entre o time mais forte e o mais fraco.
         </p>
       )}
-      {admin && <p className="text-[13px] text-apagado">Toca em 2 nomes de times diferentes pra trocar. Toca no RESERVA pra pôr quem chegou. As médias nunca saem na imagem.</p>}
 
       <CardTimes
         ref={cardRef}
@@ -539,7 +541,18 @@ export default function TimesPage() {
       )}
 
       {admin && (
-        <div className="flex flex-wrap gap-2">
+        <section className="flex flex-col gap-2.5">
+        <h2 className="px-1 text-[11px] font-bold tracking-[0.12em] text-apagado uppercase">Ajustes · só admins</h2>
+        <div className="flex flex-col gap-3 rounded-2xl border border-borda bg-white p-4">
+        <p className="text-[13px] text-apagado">Toca em 2 nomes de times diferentes pra trocar. Toca no RESERVA pra pôr quem chegou. As médias nunca saem na imagem.</p>
+        <button
+          type="button"
+          onClick={marcarOficial}
+          className={`h-11 rounded-xl text-sm font-semibold ${s.oficial ? "bg-roxo-escuro text-white" : "border-2 border-roxo text-roxo-escuro"}`}
+        >
+          {s.oficial ? "★ Este é o oficial do dia" : "Marcar este sorteio como oficial"}
+        </button>
+        <div className="flex flex-wrap gap-2 border-t border-borda pt-3">
           <button type="button" onClick={comparar} className={`h-9 rounded-full px-3 text-sm font-semibold ${comparando ? "bg-noite text-white" : "border border-borda bg-white"}`}>
             Comparar com a anterior
           </button>
@@ -551,18 +564,13 @@ export default function TimesPage() {
           <button type="button" onClick={desfazer} disabled={!historico.length} className="h-9 rounded-full border border-borda bg-white px-3 text-sm font-semibold disabled:opacity-40">
             Desfazer troca
           </button>
-          <button
-            type="button"
-            onClick={marcarOficial}
-            className={`h-9 rounded-full px-3 text-sm font-semibold ${s.oficial ? "bg-roxo-escuro text-white" : "border border-roxo text-roxo-escuro"}`}
-          >
-            {s.oficial ? "★ Oficial do dia" : "Marcar como oficial"}
-          </button>
         </div>
+        </div>
+        </section>
       )}
 
       {aviso && (
-        <p role="status" onClick={() => setAviso(null)} className="rounded-xl bg-noite px-3 py-2 text-sm text-white">
+        <p role="status" onClick={() => setAviso(null)} className="rounded-2xl bg-noite px-4 py-3 text-sm text-white">
           {aviso}
         </p>
       )}
