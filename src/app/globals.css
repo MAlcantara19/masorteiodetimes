@@ -117,3 +117,10 @@ html[data-menu="escuro"] .barra-menu .menu-item[aria-current="page"] svg { trans
 @media (prefers-reduced-motion: reduce) {
   .pacote-tremer, .pacote-revelar, .pacote-brilho, .telao-gol, .fim-tempo { animation: none; }
 }
+
+/* "Feito · Desfazer": a barrinha embaixo do aviso encolhe até ele sumir. */
+@keyframes barra-desfazer {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+.barra-desfazer { animation: barra-desfazer linear forwards; }

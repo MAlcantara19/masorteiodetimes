@@ -27,6 +27,7 @@ import { Escolha } from "@/components/Folha";
 import Topo, { Carregando } from "@/components/Topo";
 import { chaveApagados, duplasDe, ehReserva, montarSorteio, ultimoSorteioAntes } from "@/lib/montar-sorteio";
 import { chaveDupla } from "@/lib/sorteio";
+import { confirmar, mostrarDesfazer } from "@/lib/desfazer";
 
 export default function TimesPage() {
   const router = useRouter();
@@ -39,6 +40,8 @@ export default function TimesPage() {
   const [atual, setAtual] = useState(0);
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [historico, setHistorico] = useState<{ id: string; times: string[][] }[]>([]);
+  // Sorteios oficiais que o admin já confirmou que quer mudar (pergunta só uma vez por sorteio).
+  const [liberados, setLiberados] = useState<Set<string>>(() => new Set());
   const [escuro, setEscuro] = useState(false);
   const [formato, setFormato] = useState<"quadrada" | "vertical">("quadrada");
   const [gerandoImagem, setGerandoImagem] = useState(false);
@@ -140,7 +143,36 @@ export default function TimesPage() {
     await criarClienteSupabase().from("sorteios").update({ times }).eq("id", sorteio.id);
   }
 
-  function tocar(ti: number, pi: number) {
+  const nomeDe = (id: string | undefined) => (id && porId.get(id) ? nomeCurto(porId.get(id) as Membro) : "?");
+
+  // Os times oficiais podem já ter ido pro grupo (ou o jogo já começou): pergunta antes de mudar.
+  async function podeMexer(sorteio: SorteioSalvo): Promise<boolean> {
+    if (!sorteio.oficial || liberados.has(sorteio.id)) return true;
+    const ok = await confirmar({
+      titulo: "Mudar os times oficiais?",
+      texto:
+        evento?.status === "em_jogo" || evento?.status === "encerrado"
+          ? "O jogo já começou com esses times. Mudar agora pode bagunçar o placar e as estatísticas de quem jogou."
+          : "Esses times já foram marcados como oficiais e podem já estar no grupo. Se mudar, manda a imagem nova no Zap.",
+      sim: "Sim, mudar os times",
+      nao: "Deixa como está",
+    });
+    if (ok) setLiberados(new Set(liberados).add(sorteio.id));
+    return ok;
+  }
+
+  // Depois de mudar: "Feito · Desfazer" (e lembra de mandar de novo se era o oficial).
+  function avisarMudanca(texto: string, antes: SorteioSalvo) {
+    mostrarDesfazer({
+      texto: antes.oficial ? `${texto}. Manda a imagem nova no grupo.` : texto,
+      desfazer: () => {
+        salvarTimes(antes, antes.times);
+        setHistorico((h) => h.slice(0, -1));
+      },
+    });
+  }
+
+  async function tocar(ti: number, pi: number) {
     if (!admin) return;
     // Tocou no RESERVA: já abre "quem entra no lugar".
     const m = porId.get(s.times[ti]?.[pi]);
@@ -154,17 +186,20 @@ export default function TimesPage() {
       setSel(sel && sel[0] === ti && sel[1] === pi ? null : [ti, pi]);
       return;
     }
-    const times = s.times.map((t) => t.slice());
     const [a, b] = sel;
+    if (!(await podeMexer(s))) return setSel(null);
+    const times = s.times.map((t) => t.slice());
     [times[a][b], times[ti][pi]] = [times[ti][pi], times[a][b]];
     setHistorico([...historico, { id: s.id, times: s.times }]);
     setSel(null);
     salvarTimes(s, times);
+    avisarMudanca(`Trocou ${nomeDe(s.times[a][b])} ↔ ${nomeDe(s.times[ti][pi])}`, s);
   }
 
   // Põe alguém de fora no lugar de quem está em [ti, pi] (e marca presença dele hoje).
   async function entrarNoLugar(id: string) {
     if (!trocando || !evento) return;
+    if (!(await podeMexer(s))) return;
     const [ti, pi] = trocando;
     const times = s.times.map((t) => t.slice());
     times[ti][pi] = id;
@@ -172,6 +207,7 @@ export default function TimesPage() {
     setSel(null);
     setTrocando(null);
     await salvarTimes(s, times);
+    avisarMudanca(`${nomeDe(id)} entrou no lugar de ${nomeDe(s.times[ti][pi])}`, s);
     await criarClienteSupabase().from("presencas").upsert({ evento_id: evento.id, membro_id: id, status: "confirmado", goleiro: false, ordem: 500 + pi });
   }
 
@@ -241,7 +277,7 @@ export default function TimesPage() {
   // Volta os sorteios de antes do último "Sortear" (e tira os novos que não são oficiais).
   async function desfazerSorteio() {
     if (!evento || !usuario || !apagados.length) return;
-    if (!confirm("Voltar pros sorteios de antes? Os sorteios novos (não oficiais) somem.")) return;
+    if (!(await confirmar({ titulo: "Voltar pros sorteios de antes?", texto: "Os sorteios novos (que não são o oficial) somem.", sim: "Voltar pros de antes" }))) return;
     setOcupado(true);
     const sb = criarClienteSupabase();
     await sb.from("sorteios").delete().eq("evento_id", evento.id).eq("oficial", false);
@@ -262,9 +298,23 @@ export default function TimesPage() {
 
   async function fechar(i: number) {
     const alvo = sorteios[i];
+    if (
+      alvo.oficial &&
+      !(await confirmar({ titulo: `Apagar o Sorteio ${i + 1}?`, texto: "Ele é o sorteio oficial do dia. Se apagar, nenhum fica marcado como oficial.", sim: "Apagar o oficial", nao: "Deixa ele", perigo: true }))
+    )
+      return;
     setSorteios(sorteios.filter((_, k) => k !== i));
     setAtual(Math.max(0, atual >= i ? atual - 1 : atual));
-    await criarClienteSupabase().from("sorteios").delete().eq("id", alvo.id);
+    const sb = criarClienteSupabase();
+    const { data: linha } = await sb.from("sorteios").select("*").eq("id", alvo.id).maybeSingle();
+    await sb.from("sorteios").delete().eq("id", alvo.id);
+    mostrarDesfazer({
+      texto: `Sorteio ${i + 1} apagado`,
+      desfazer: async () => {
+        if (linha) await criarClienteSupabase().from("sorteios").insert(linha);
+        carregar();
+      },
+    });
   }
 
   async function marcarOficial(): Promise<boolean> {

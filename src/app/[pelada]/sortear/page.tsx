@@ -2,6 +2,7 @@
 // Montar sorteio: quem joga hoje, quantos times, quantos por time, regras salvas da pelada.
 // Também: nome avulso sem precisar da lista, copiar a lista atualizada pro Zap,
 // vaga vazia vira RESERVA e o sorteio que aprende (chaves nas regras).
+import { confirmar, mostrarDesfazer } from "@/lib/desfazer";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -130,14 +131,32 @@ export default function SortearPage() {
     // Saiu alguém que estava jogando e tem gente esperando: o primeiro da espera sobe.
     const pos = ordenada.findIndex((p) => p.membro_id === membroId);
     const sobe = status === "saiu" && pos >= 0 && pos < vagas ? ordenada[vagas] : undefined;
+    const antes = pres;
+    const statusAntes = pres.find((p) => p.membro_id === membroId)?.status;
     setPres(pres.map((p) => (p.membro_id === membroId ? { ...p, status } : sobe && p.membro_id === sobe.membro_id ? { ...p, status: "confirmado" } : p)));
     const sb = criarClienteSupabase();
-    await sb.from("presencas").update({ status }).eq("evento_id", evento.id).eq("membro_id", membroId);
+    const ev = evento.id;
+    await sb.from("presencas").update({ status }).eq("evento_id", ev).eq("membro_id", membroId);
     if (sobe) {
-      if (sobe.status === "espera") await sb.from("presencas").update({ status: "confirmado" }).eq("evento_id", evento.id).eq("membro_id", sobe.membro_id);
+      if (sobe.status === "espera") await sb.from("presencas").update({ status: "confirmado" }).eq("evento_id", ev).eq("membro_id", sobe.membro_id);
       setChamado({ entrou: sobe.membro_id, saiu: membroId });
-      fetch("/api/lista/vaga", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento_id: evento.id, membro_id: sobe.membro_id }) }).catch(() => {});
     }
+    if (status !== "saiu" || !statusAntes) return;
+    // Tirou alguém do jogo: dá pra desfazer. O aviso de vaga pro próximo da espera só sai se ninguém desfizer.
+    mostrarDesfazer({
+      texto: sobe ? `${nome(membroId)} saiu e ${nome(sobe.membro_id)} subiu da espera` : `${nome(membroId)} saiu do jogo de hoje`,
+      desfazer: async () => {
+        setPres(antes);
+        setChamado(null);
+        await sb.from("presencas").update({ status: statusAntes }).eq("evento_id", ev).eq("membro_id", membroId);
+        if (sobe) await sb.from("presencas").update({ status: sobe.status }).eq("evento_id", ev).eq("membro_id", sobe.membro_id);
+      },
+      depois: sobe
+        ? () => {
+            fetch("/api/lista/vaga", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento_id: ev, membro_id: sobe.membro_id }) }).catch(() => {});
+          }
+        : undefined,
+    });
   }
 
   function textoChamado(c: { entrou: string; saiu: string }) {
@@ -154,8 +173,19 @@ export default function SortearPage() {
   async function mandarPraEspera(membroId: string) {
     if (!evento) return;
     const max = Math.max(0, ...pres.map((p) => p.ordem ?? 0)) + 1;
+    const antes = pres;
+    const era = pres.find((p) => p.membro_id === membroId);
+    const ev = evento.id;
     setPres(pres.map((p) => (p.membro_id === membroId ? { ...p, status: "espera", ordem: max } : p)));
-    await criarClienteSupabase().from("presencas").update({ status: "espera", ordem: max }).eq("evento_id", evento.id).eq("membro_id", membroId);
+    await criarClienteSupabase().from("presencas").update({ status: "espera", ordem: max }).eq("evento_id", ev).eq("membro_id", membroId);
+    if (era)
+      mostrarDesfazer({
+        texto: `${nome(membroId)} foi pra espera`,
+        desfazer: async () => {
+          setPres(antes);
+          await criarClienteSupabase().from("presencas").update({ status: era.status, ordem: era.ordem }).eq("evento_id", ev).eq("membro_id", membroId);
+        },
+      });
   }
 
   function tocar(membroId: string) {
@@ -178,13 +208,36 @@ export default function SortearPage() {
   }
 
   async function apagarRegra(id: string) {
+    const regra = regras.find((r) => r.id === id);
     setRegras(regras.filter((r) => r.id !== id));
     await criarClienteSupabase().from("regras_sorteio").delete().eq("id", id);
+    if (regra && pelada) {
+      const pid = pelada.id;
+      mostrarDesfazer({
+        texto: `Regra apagada (${regra.membros.map(nome).join(regra.tipo === "junto" ? " · " : " × ")})`,
+        desfazer: async () => {
+          const { data } = await criarClienteSupabase().from("regras_sorteio").insert({ id: regra.id, pelada_id: pid, tipo: regra.tipo, membros: regra.membros }).select("id, tipo, membros").single();
+          if (data) setRegras((rs) => [...rs, data as Regra]);
+        },
+      });
+    }
   }
 
   async function sortearAgora() {
     if (!evento || !usuario || !pelada) return;
     if (!podeSortear) return setErro("Gente de menos pra esse número de times.");
+    // Já tem oficial: avisa que sortear de novo não troca o oficial sozinho.
+    const temOficial = (await carregarSorteios(evento.id)).some((x) => x.oficial);
+    if (
+      temOficial &&
+      !(await confirmar({
+        titulo: "Já tem um sorteio oficial",
+        texto: "Sortear de novo cria um sorteio novo e apaga os outros que não são oficiais. O oficial continua valendo até você marcar outro na tela dos times.",
+        sim: "Sortear mesmo assim",
+        nao: "Cancelar",
+      }))
+    )
+      return;
     setSorteando(true);
     setErro(null);
     const sb = criarClienteSupabase();

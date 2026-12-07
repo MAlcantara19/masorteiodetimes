@@ -11,6 +11,7 @@ import RegistrarSW from "@/components/RegistrarSW";
 import TemaPelada from "@/components/TemaPelada";
 import TemaNoturno from "@/components/TemaNoturno";
 import BarraPelada from "@/components/BarraPelada";
+import Desfazer from "@/components/Desfazer";
 import { SCRIPT_TEMA } from "@/lib/tema";
 import "./globals.css";
 
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <NavInferior />
             <MenuLateral />
           </Suspense>
+          <Desfazer />
         </SessaoProvider>
         <RegistrarSW />
         <Analytics />

@@ -1,6 +1,7 @@
 "use client";
 // Avisos da pelada: o admin escreve um recado (e pode mandar notificação pra galera);
 // os lembretes automáticos (hoje tem pelada, 2 horas antes, a lista abriu) também ficam aqui.
+import { mostrarDesfazer } from "@/lib/desfazer";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { criarClienteSupabase } from "@/lib/supabase/client";
@@ -59,9 +60,17 @@ export default function AvisosPage() {
   }
 
   async function apagar(id: string) {
-    if (!confirm("Apagar este aviso?")) return;
-    await criarClienteSupabase().from("avisos").delete().eq("id", id);
+    const sb = criarClienteSupabase();
+    const { data: linha } = await sb.from("avisos").select("*").eq("id", id).maybeSingle();
+    await sb.from("avisos").delete().eq("id", id);
     carregar();
+    mostrarDesfazer({
+      texto: "Aviso apagado",
+      desfazer: async () => {
+        if (linha) await criarClienteSupabase().from("avisos").insert(linha);
+        carregar();
+      },
+    });
   }
 
   return (

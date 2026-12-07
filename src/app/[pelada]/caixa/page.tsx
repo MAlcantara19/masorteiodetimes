@@ -1,6 +1,7 @@
 "use client";
 // Caixa da pelada: entradas (mensalidades, avulsos) e saídas (quadra, bola, coletes), com o saldo.
 // Admin lança e apaga; a galera da pelada só vê. Precisa do SQL 0005.
+import { mostrarDesfazer } from "@/lib/desfazer";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { criarClienteSupabase } from "@/lib/supabase/client";
 import { useSessao } from "@/lib/sessao";
@@ -70,9 +71,17 @@ export default function CaixaPage() {
   }
 
   async function apagar(l: Lancamento) {
-    if (!confirm(`Apagar "${l.descricao}" (${real(l.valor)})?`)) return;
-    await criarClienteSupabase().from("caixa").delete().eq("id", l.id);
+    const sb = criarClienteSupabase();
+    const { data: linha } = await sb.from("caixa").select("*").eq("id", l.id).maybeSingle();
+    await sb.from("caixa").delete().eq("id", l.id);
     carregar();
+    mostrarDesfazer({
+      texto: `Apagou "${l.descricao}" (${real(l.valor)})`,
+      desfazer: async () => {
+        if (linha) await criarClienteSupabase().from("caixa").insert(linha);
+        carregar();
+      },
+    });
   }
 
   // Soma as mensalidades marcadas como pagas no mês e lança como uma entrada só.
