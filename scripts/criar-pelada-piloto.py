@@ -1,4 +1,6 @@
 # Cria a "Pelada Piloto": pelada de demonstração com 30 jogadores fictícios e 6 peladas de histórico.
+# As notas vão de 0,5 a 5 estrelas (bem espalhadas) e cada jogador tem um estilo na avaliação completa
+# (veloz, técnico, xerife, matador...), pra dar pra testar o sorteio com elenco bem desigual.
 # Uso (na pasta do projeto, com o .env.local preenchido):  python scripts/criar-pelada-piloto.py
 # Se a Pelada Piloto já existir, apaga e cria de novo.
 import json
@@ -32,39 +34,75 @@ def api(metodo, caminho, corpo=None):
 random.seed(27)
 master = api("GET", "profiles?select=id&is_master=eq.true&limit=1")[0]["id"]
 
+# Apaga a piloto antiga. Lances e partidas primeiro: apagar a pelada direto esbarra num gatilho dos lances.
 for p in api("GET", "peladas?select=id&slug=eq.piloto"):
+    for ev in api("GET", "eventos?select=id&pelada_id=eq." + p["id"]):
+        for pt in api("GET", "partidas?select=id&evento_id=eq." + ev["id"]):
+            api("DELETE", "lances?partida_id=eq." + pt["id"])
+        api("DELETE", "partidas?evento_id=eq." + ev["id"])
     api("DELETE", "peladas?id=eq." + p["id"])
 
 pelada = api("POST", "peladas", {
     "nome": "Pelada Piloto", "slug": "piloto", "dia_semana": 3, "horario": "19:00", "horario_fim": "21:00",
-    "local": "Arena Demonstração", "regra_fim": "tempo", "minutos": 7, "gols_limite": 2,
-    "regra_empate": "sai_quem_ficou", "criado_por": master, "cor_banner": "#7444D6",
+    "local": "Arena Piloto", "regra_fim": "tempo", "minutos": 7, "gols_limite": 2,
+    "regra_empate": "sai_quem_ficou", "criado_por": master, "cor_banner": "#0B6E4F", "cor_secundaria": "#F5C400",
+    "plano": "completo", "demo": True,
 })[0]
 PID = pelada["id"]
 
-# 26 de linha + 4 goleiros, todos fictícios: (nome, apelido, estrelas, posição)
+# 26 de linha + 4 goleiros, todos fictícios: (nome, apelido, estrelas, posição, estilo)
 LINHA = [
-    ("Carlos Eduardo", "Cadu", 4.5, "A"), ("Rafael Moreira", "Rafinha", 4, "M"), ("Diego Souza", "Diegão", 3.5, "D"),
-    ("Pedro Henrique", "PH", 4, "A"), ("Lucas Almeida", "Luquinha", 3, "M"), ("Gabriel Costa", "Gabi", 5, "A"),
-    ("André Luiz", "Dedé", 2.5, "D"), ("Felipe Santos", "Felipão", 3, "D"), ("Bruno Lima", "Bruneta", 3.5, "M"),
-    ("Thiago Martins", "Thiaguinho", 2, "Q"), ("Marcos Paulo", "Marquinhos", 4, "M"), ("Vinícius Rocha", "Vini", 4.5, "A"),
-    ("Gustavo Reis", "Guga", 3, "Q"), ("Leandro Dias", "Leleco", 2.5, "D"), ("Rodrigo Pires", "Digão", 3.5, "D"),
-    ("Eduardo Neves", "Dudu", 3, "A"), ("Fábio Júnior", "Fabinho", 2, "Q"), ("Igor Teixeira", "Igão", 1.5, "D"),
-    ("Renato Campos", "Renatinho", 3.5, "M"), ("Caio Ribeiro", "Caião", 4, "D"), ("Matheus Prado", "Mateuzinho", 2.5, "M"),
-    ("Daniel Araújo", "Danilo", 3, "M"), ("Júlio Mendes", "Julinho", 1, "Q"), ("Hugo Barbosa", "Huguinho", 3.5, "A"),
-    ("Sérgio Lopes", "Serginho", 2, "Q"), ("Wellington Braga", "Tom", 4, "M"),
+    ("Gabriel Costa", "Gabigol", 5, "A", "matador"), ("Vinícius Rocha", "Vini", 5, "M", "craque"),
+    ("Carlos Eduardo", "Cadu", 4.5, "A", "veloz"), ("Caio Ribeiro", "Xerife", 4.5, "D", "xerife"),
+    ("Marcos Paulo", "Maestro", 4.5, "M", "tecnico"), ("Rafael Moreira", "Rafinha", 4, "M", "carregador"),
+    ("Pedro Henrique", "PH", 4, "A", "matador"), ("Wellington Braga", "Tom", 4, "D", "xerife"),
+    ("Bruno Lima", "Bruneta", 3.5, "M", "tecnico"), ("Renato Campos", "Renatinho", 3.5, "A", "veloz"),
+    ("Rodrigo Pires", "Digão", 3.5, "D", "brucutu"), ("Lucas Almeida", "Luquinha", 3, "M", "carregador"),
+    ("Daniel Araújo", "Danilo", 3, "Q", "regular"), ("Eduardo Neves", "Dudu", 3, "A", "fominha"),
+    ("Felipe Santos", "Felipão", 2.5, "D", "brucutu"), ("Gustavo Reis", "Guga", 2.5, "Q", "regular"),
+    ("Matheus Prado", "Mateuzinho", 2.5, "M", "fominha"), ("André Luiz", "Dedé", 2, "D", "esforcado"),
+    ("Thiago Martins", "Thiaguinho", 2, "Q", "veloz"), ("Fábio Júnior", "Fabinho", 2, "A", "fominha"),
+    ("Leandro Dias", "Leleco", 1.5, "D", "esforcado"), ("Igor Teixeira", "Igão", 1.5, "Q", "brucutu"),
+    ("Sérgio Lopes", "Serginho", 1, "Q", "esforcado"), ("Júlio Mendes", "Julinho", 1, "A", "perna"),
+    ("Hugo Barbosa", "Perna", 0.5, "Q", "perna"), ("Otávio Silva", "Tatá", 0.5, "D", "perna"),
 ]
-GOLEIROS = [("Roberto Farias", "Paredão", 4), ("Fernando Prado", "Prass", 3.5), ("Marcos Rocha", "Marcão", 3), ("José Mário", "Zé", 2.5)]
+GOLEIROS = [("Roberto Farias", "Paredão", 5), ("Fernando Prado", "Prass", 3.5), ("Marcos Rocha", "Marcão", 2), ("José Mário", "Zé Frango", 1)]
+
+# Avaliação completa (0 a 10): o estilo puxa uns atributos pra cima e outros pra baixo em volta da nota.
+ATRIB = ["folego", "habilidade", "nocao", "joga_pro_time", "fisico", "defesa", "finalizacao"]
+ESTILOS = {
+    "matador": {"finalizacao": 3, "habilidade": 1, "defesa": -3, "folego": -1, "joga_pro_time": -1},
+    "craque": {"habilidade": 3, "nocao": 2, "finalizacao": 1, "fisico": -1},
+    "veloz": {"folego": 3, "fisico": 2, "nocao": -2, "defesa": -1},
+    "xerife": {"defesa": 4, "fisico": 2, "finalizacao": -3, "habilidade": -1},
+    "tecnico": {"habilidade": 2, "nocao": 3, "fisico": -2, "folego": -1},
+    "carregador": {"folego": 3, "joga_pro_time": 3, "finalizacao": -2},
+    "brucutu": {"fisico": 4, "defesa": 2, "habilidade": -3, "nocao": -1},
+    "regular": {},
+    "fominha": {"habilidade": 1, "finalizacao": 1, "joga_pro_time": -4, "nocao": -2},
+    "esforcado": {"folego": 3, "joga_pro_time": 3, "habilidade": -2, "finalizacao": -2},
+    "perna": {"folego": -1, "joga_pro_time": 2, "habilidade": -2, "nocao": -1},
+}
+
+
+def atributos(estrelas, estilo):
+    base = estrelas * 2
+    return {a: max(0, min(10, round(base + ESTILOS[estilo].get(a, 0) + random.uniform(-0.8, 0.8)))) for a in ATRIB}
+
 
 rows = [
     {"pelada_id": PID, "nome": n, "apelido": a, "posicao": pos, "goleiro": False, "convidado": i >= 24, "sabe_marcar": pos == "D"}
-    for i, (n, a, _, pos) in enumerate(LINHA)
+    for i, (n, a, _, pos, _e) in enumerate(LINHA)
 ]
 rows += [{"pelada_id": PID, "nome": n, "apelido": a, "posicao": "Q", "goleiro": True, "convidado": False, "sabe_marcar": False} for n, a, _ in GOLEIROS]
 membros = api("POST", "membros", rows)
 estrelas = [x[2] for x in LINHA] + [g[2] for g in GOLEIROS]
 nota = {m["id"]: e for m, e in zip(membros, estrelas)}
-api("POST", "notas", [{"membro_id": mid, "nota_simples": n, "atualizado_por": master} for mid, n in nota.items()])
+estilos = [x[4] for x in LINHA] + ["xerife"] * len(GOLEIROS)
+api("POST", "notas", [
+    {"membro_id": m["id"], "nota_simples": e, "atributos": atributos(e, est), "atualizado_por": master}
+    for m, e, est in zip(membros, estrelas, estilos)
+])
 ids_linha = [m["id"] for m in membros if not m["goleiro"]]
 ids_gol = [m["id"] for m in membros if m["goleiro"]]
 
@@ -79,7 +117,7 @@ def sortear(jog):
     return times
 
 
-hoje = datetime(2026, 11, 24, tzinfo=timezone.utc)
+hoje = datetime.now(timezone.utc)
 volta = (hoje.weekday() - 2) % 7 or 7  # última quarta antes de hoje
 quartas = sorted(hoje - timedelta(days=volta) - timedelta(weeks=k) for k in range(6))
 
