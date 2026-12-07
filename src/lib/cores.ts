@@ -46,16 +46,6 @@ export function textoSobre(c: string): string {
   return contraste(c, "#FFFFFF") >= contraste(c, "#111111") ? "#FFFFFF" : "#111111";
 }
 
-// Cor de cada pelada no Início. Se a pelada não escolheu cor (ficou no roxo padrão),
-// pega uma da lista pela posição, pra duas peladas nunca ficarem iguais lado a lado.
-const CORES_INICIO = ["#7444D6", "#0B6E4F", "#1B6FD6", "#C2185B", "#B4460B", "#00897B", "#0D2C6B", "#D62828"];
-
-export function corDaPelada(p: { cor_banner?: string | null }, indice = 0): string {
-  const propria = p.cor_banner && /^#[0-9a-f]{6}$/i.test(p.cor_banner) ? p.cor_banner : null;
-  if (propria && propria.toUpperCase() !== COR_PADRAO) return corLegivel(propria);
-  return CORES_INICIO[indice % CORES_INICIO.length];
-}
-
 // Variáveis CSS do tema (as mesmas do globals.css).
 export function varsDaMarca(cor: string | null | undefined): Record<string, string> {
   const base = corLegivel(cor || COR_PADRAO);

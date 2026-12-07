@@ -10,6 +10,7 @@ import RetornoLogin from "@/components/RetornoLogin";
 import RegistrarSW from "@/components/RegistrarSW";
 import TemaPelada from "@/components/TemaPelada";
 import TemaNoturno from "@/components/TemaNoturno";
+import BarraPelada from "@/components/BarraPelada";
 import { SCRIPT_TEMA } from "@/lib/tema";
 import "./globals.css";
 
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <RetornoLogin />
             <TemaPelada />
             <TemaNoturno />
+            <BarraPelada />
           </Suspense>
           {children}
           <Suspense fallback={null}>

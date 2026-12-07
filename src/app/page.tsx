@@ -10,7 +10,7 @@ import { Carregando } from "@/components/Topo";
 import AoVivoAgora from "@/components/AoVivoAgora";
 import PainelPelada from "@/components/PainelPelada";
 import Capa from "@/components/Capa";
-import { corDaPelada } from "@/lib/cores";
+import { coresDasPeladas } from "@/lib/cor-pelada";
 
 export default function Inicio() {
   const { carregando, usuario, perfil, peladas, ehMaster } = useSessao();
@@ -19,6 +19,7 @@ export default function Inicio() {
   if (carregando) return <Carregando />;
 
   const atual = peladas.find((p) => p.slug === atualSlug) ?? peladas[0] ?? null;
+  const cores = coresDasPeladas(peladas);
   const iniciais = (perfil?.apelido || perfil?.nome || "MA")
     .split(" ")
     .map((w) => w[0])
@@ -87,8 +88,8 @@ export default function Inicio() {
             <span className="font-display text-lg font-bold">{peladas.length > 1 ? "Suas peladas" : "Sua pelada"}</span>
             {peladas.length > 1 && <span className="text-xs text-apagado">toque numa pra abrir</span>}
           </h2>
-          {peladas.map((p, i) => (
-            <PainelPelada key={p.id} pelada={p} cor={corDaPelada(p, i)} aberto={p.id === atual?.id} onAbrir={() => definirPeladaAtual(p.slug)} />
+          {peladas.map((p) => (
+            <PainelPelada key={p.id} pelada={p} cor={cores.get(p.id) ?? "#7444D6"} aberto={p.id === atual?.id} onAbrir={() => definirPeladaAtual(p.slug)} />
           ))}
           {ehMaster && (
             <Link href="/master" className="flex h-12 items-center justify-center rounded-2xl border-[1.5px] border-dashed border-[#B9B3C6] text-sm font-semibold text-apagado">
